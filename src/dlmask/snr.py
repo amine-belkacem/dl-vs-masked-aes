@@ -33,3 +33,25 @@ def snr(traces: np.ndarray, labels: np.ndarray, n_classes: int = 256) -> np.ndar
     noise = np.average(variances, axis=0, weights=weights)
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(noise > 0, signal / noise, np.inf)
+
+
+def top_samples(snr_values: np.ndarray, k: int, min_distance: int = 1) -> list[int]:
+    """Indices of the k highest-SNR samples, at least min_distance apart, best first.
+
+    min_distance > 1 stops all k points from coming out of the same peak, where
+    neighbouring samples carry nearly the same information.
+    """
+    values = np.asarray(snr_values, dtype=np.float64)
+    if k < 1 or min_distance < 1:
+        raise ValueError(f"need k >= 1 and min_distance >= 1, got {k}, {min_distance}")
+    chosen: list[int] = []
+    for idx in np.argsort(values)[::-1]:
+        if not np.isfinite(values[idx]):
+            continue
+        if all(abs(int(idx) - c) >= min_distance for c in chosen):
+            chosen.append(int(idx))
+            if len(chosen) == k:
+                break
+    if len(chosen) < k:
+        raise ValueError(f"only {len(chosen)} samples satisfy min_distance={min_distance}, asked for {k}")
+    return chosen

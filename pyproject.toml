@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dlmask"
-version = "0.1.0"
+version = "0.2.0"
 description = "Traces-to-key benchmark: classical higher-order attacks vs neural networks on masked AES"
 requires-python = ">=3.11"
 license = "MIT"

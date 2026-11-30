@@ -1,0 +1,3 @@
+attack,pois_masked_value,pois_mask,n_experiments,n_ge,ge_at_10000
+second-order CPA (k=1),517,156,100,383,0.00
+"templates, mask summed out (K=10)",517 514 547 546 516 518 521 545 515 548,156 153 181 182 149 150 183 154 157 155,100,178,0.00

@@ -1,0 +1,9 @@
+attack,k_pois_per_share,validation_n_ge,validation_ge_at_5000
+cpa2,1,490,0.00
+cpa2,3,490,0.00
+cpa2,5,490,0.00
+templates,1,226,0.00
+templates,2,153,0.00
+templates,5,186,0.00
+templates,10,126,0.00
+templates,20,153,0.00

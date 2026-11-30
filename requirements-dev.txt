@@ -1,4 +1,5 @@
-# Versions I ran with. PyTorch and h5py arrive with milestones 1 and 2.
+# Versions I ran with (Python 3.12, local .venv). PyTorch arrives with milestone 2.
 numpy==2.5.4
 matplotlib==3.11.2
 pytest==9.2.0
+h5py==3.16.0
