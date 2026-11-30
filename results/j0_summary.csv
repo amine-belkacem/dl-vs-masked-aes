@@ -1,0 +1,4 @@
+case,sigma,n_experiments,n_ge,ge_at_max,max_traces
+"no masking, CPA order 1",1.0,100,15,0.00,5000
+"masking d=1, CPA order 1",1.0,100,,143.74,5000
+"masking d=1, CPA order 2",1.0,100,333,0.00,5000

@@ -1,0 +1,4 @@
+# Versions I ran with. PyTorch and h5py arrive with milestones 1 and 2.
+numpy==2.5.4
+matplotlib==3.11.2
+pytest==9.2.0

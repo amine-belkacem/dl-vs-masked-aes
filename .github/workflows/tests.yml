@@ -1,0 +1,20 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: pip install -e . --no-deps
+      - run: python -m pytest -v
+      # The figure script must keep running end to end; the quick mode writes to
+      # build/ so it never touches the committed results.
+      - run: python scripts/j0_synthetic.py --quick
