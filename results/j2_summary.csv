@@ -1,0 +1,3 @@
+model,seeds,params,seeds_failed_n_ge,n_ge_median,n_ge_q1,n_ge_q3,seeds_failed_n_ge0,n_ge0_median,n_ge0_q1,n_ge0_q3,train_seconds_median
+cnn,10,16952,4,303,114,510,4,1183,412,1500,315
+mlp,5,352456,5,,,,5,,,,692

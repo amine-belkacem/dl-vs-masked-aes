@@ -1,5 +1,7 @@
-# Versions I ran with (Python 3.12, local .venv). PyTorch arrives with milestone 2.
+# Versions I ran with (Python 3.12, local .venv). PyTorch is the CPU build:
+#   pip install -r requirements-dev.txt --extra-index-url https://download.pytorch.org/whl/cpu
 numpy==2.5.4
 matplotlib==3.11.2
 pytest==9.2.0
 h5py==3.16.0
+torch==2.15.0
