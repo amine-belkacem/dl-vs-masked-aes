@@ -17,6 +17,7 @@ second, weaker pair.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,7 +29,8 @@ TARGET_BYTE = 2
 MASK_R2 = 0  # index in metadata["masks"] of r[2]
 MASK_ROUT = 15  # index of r_out
 
-DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "ascad_v1_fixed"
+# DLMASK_DATA_DIR points elsewhere when the files are not in the repository (Kaggle input folder)
+DATA_DIR = Path(os.environ.get("DLMASK_DATA_DIR", Path(__file__).resolve().parents[2] / "data" / "ascad_v1_fixed"))
 
 
 @dataclass(frozen=True)

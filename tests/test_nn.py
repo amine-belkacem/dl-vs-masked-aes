@@ -95,3 +95,31 @@ def test_network_recovers_an_unmasked_key():
     scores = scores_from_log_probs(log_softmax_predict(model, att.traces), att.plaintexts, [300])
     got = key_rank(scores[-1], 0x91)
     assert got == 0, f"ECHEC rang apres 300 traces : obtenu {got}, attendu 0"
+
+
+def test_zaid_desync_parameter_counts():
+    from dlmask.nn import zaid_desync50, zaid_desync100
+
+    # desync50: 700 -> pool 2 -> 350 -> pool 25 -> 14 -> pool 4 -> 3 samples x 128 channels = 384
+    #   conv 1->32 k1: 64 ; BN 64 ; conv 32->64 k25: 51,200 + 64 = 51,264 ; BN 128
+    #   conv 64->128 k3: 24,576 + 128 = 24,704 ; BN 256
+    #   dense 384->15: 5,775 ; 15->15: 240 ; 15->15: 240 ; 15->256: 4,096
+    expected50 = 64 + 64 + 51_264 + 128 + 24_704 + 256 + 5_775 + 240 + 240 + 4_096
+    # desync100: 350 -> pool 50 -> 7 -> pool 2 -> 3 -> 384 again
+    #   conv 32->64 k50: 102,400 + 64 = 102,464 ; dense 384->20: 7,700 ; 20->20: 420 x 2 ; 20->256: 5,376
+    expected100 = 64 + 64 + 102_464 + 128 + 24_704 + 256 + 7_700 + 420 + 420 + 5_376
+    for build, expected in [(zaid_desync50, expected50), (zaid_desync100, expected100)]:
+        got = n_trainable(build(700))
+        assert got == expected, f"ECHEC parametres {build.__name__} : obtenu {got}, attendu {expected}"
+        out = build(700)(torch.zeros(2, 700))
+        assert tuple(out.shape) == (2, 256)
+
+
+def test_standard_scaler_by_hand():
+    from dlmask.nn import fit_standard_scaler
+
+    # column (1, 3): mean 2, population std 1 -> (-1, 1)
+    offset, factor = fit_standard_scaler(np.array([[1.0], [3.0]]))
+    got = ((np.array([[1.0], [3.0]]) - offset) * factor).ravel().tolist()
+    expected = [-1.0, 1.0]
+    assert np.allclose(got, expected), f"ECHEC standardisation : obtenu {got}, attendu {expected}"

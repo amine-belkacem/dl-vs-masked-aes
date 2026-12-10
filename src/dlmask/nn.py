@@ -65,6 +65,52 @@ class ZaidCNN(nn.Module):
         return self.classifier(self.features(x.unsqueeze(1)))
 
 
+class ZaidDesyncCNN(nn.Module):
+    """The desync50 / desync100 networks of Zaid et al. (authors' cnn_architecture.py, N0=50 and N0=100).
+
+    Three conv blocks (conv, SELU, BatchNorm, average pooling). The second
+    kernel and its pooling are as wide as the desynchronisation it has to
+    absorb (25 for desync50, 50 for desync100), then three dense layers.
+    """
+
+    def __init__(self, kernel2: int, pool2: int, pool3: int, dense: int, n_samples: int = 700):
+        super().__init__()
+
+        def block(c_in, c_out, kernel, pool):
+            return [
+                nn.Conv1d(c_in, c_out, kernel_size=kernel, padding="same"),  # Keras padding='same'
+                nn.SELU(),
+                nn.BatchNorm1d(c_out, eps=1e-3, momentum=0.01),
+                nn.AvgPool1d(pool, stride=pool),
+            ]
+
+        self.features = nn.Sequential(
+            *block(1, 32, 1, 2), *block(32, 64, kernel2, pool2), *block(64, 128, 3, pool3), nn.Flatten()
+        )
+        length = ((n_samples // 2) // pool2) // pool3
+        if length < 1:
+            raise ValueError(f"{n_samples} samples are too few for pools 2, {pool2}, {pool3}")
+        self.classifier = nn.Sequential(
+            nn.Linear(128 * length, dense), nn.SELU(),
+            nn.Linear(dense, dense), nn.SELU(),
+            nn.Linear(dense, dense), nn.SELU(),
+            nn.Linear(dense, N_CLASSES),
+        )
+        self.apply(_he_uniform)
+        nn.init.xavier_uniform_(self.classifier[-1].weight)  # Keras default on the output layer
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.classifier(self.features(x.unsqueeze(1)))
+
+
+def zaid_desync50(n_samples: int = 700) -> ZaidDesyncCNN:
+    return ZaidDesyncCNN(kernel2=25, pool2=25, pool3=4, dense=15, n_samples=n_samples)
+
+
+def zaid_desync100(n_samples: int = 700) -> ZaidDesyncCNN:
+    return ZaidDesyncCNN(kernel2=50, pool2=50, pool3=2, dense=20, n_samples=n_samples)
+
+
 class AscadMLP(nn.Module):
     def __init__(self, n_samples: int = 700, width: int = 200, n_dense: int = 6):
         super().__init__()
@@ -118,6 +164,8 @@ class TrainConfig:
 
 ZAID_CONFIG = TrainConfig(epochs=50, batch_size=50, lr=5e-3, optimizer="adam_one_cycle")
 ASCAD_MLP_CONFIG = TrainConfig(epochs=200, batch_size=100, lr=1e-5, optimizer="rmsprop")
+ZAID_DESYNC50_CONFIG = TrainConfig(epochs=50, batch_size=256, lr=5e-3, optimizer="adam_one_cycle")
+ZAID_DESYNC100_CONFIG = TrainConfig(epochs=50, batch_size=256, lr=1e-2, optimizer="adam_one_cycle")
 
 
 def fit_scaler(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -134,6 +182,22 @@ def fit_scaler(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     offset = x.mean(axis=0) + lo * std
     factor = 1.0 / (std * span)
     return offset.astype(np.float32), factor.astype(np.float32)
+
+
+def fit_standard_scaler(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Zero mean, unit variance per sample, as (offset, factor) like fit_scaler."""
+    x = np.asarray(x, dtype=np.float64)
+    std = x.std(axis=0)
+    std[std == 0] = 1.0
+    return x.mean(axis=0).astype(np.float32), (1.0 / std).astype(np.float32)
+
+
+SCALERS = {
+    "minmax01": fit_scaler,  # Zaid et al.
+    "standard": fit_standard_scaler,
+    # raw int8 values, as stored in the file
+    "raw": lambda x: (np.zeros(x.shape[1], np.float32), np.ones(x.shape[1], np.float32)),
+}
 
 
 def train(
@@ -153,6 +217,8 @@ def train(
     follow the guessing entropy on the validation traces during training).
     """
     generator = torch.Generator().manual_seed(seed)
+    # the data stays on the CPU; each batch goes to the model's device (GPU on Kaggle)
+    device = next(model.parameters()).device
     xt = torch.as_tensor(x, dtype=torch.float32)
     yt = torch.as_tensor(y, dtype=torch.long)
     n = xt.shape[0]
@@ -180,7 +246,7 @@ def train(
                 for group in opt.param_groups:
                     group["lr"] = one_cycle_lr(step, total_steps, config.lr)
             opt.zero_grad(set_to_none=True)
-            loss = loss_fn(model(xt[idx]), yt[idx])
+            loss = loss_fn(model(xt[idx].to(device)), yt[idx].to(device))
             loss.backward()
             opt.step()
             total += loss.item() * idx.numel()
@@ -203,6 +269,10 @@ def train(
 def log_softmax_predict(model: nn.Module, x: np.ndarray, batch_size: int = 2000) -> np.ndarray:
     """log P(z | trace) for every trace, (N, 256), in eval mode."""
     model.eval()
+    device = next(model.parameters()).device
     xt = torch.as_tensor(x, dtype=torch.float32)
-    out = [torch.log_softmax(model(xt[i : i + batch_size]), dim=1) for i in range(0, xt.shape[0], batch_size)]
+    out = [
+        torch.log_softmax(model(xt[i : i + batch_size].to(device)), dim=1).cpu()
+        for i in range(0, xt.shape[0], batch_size)
+    ]
     return torch.cat(out).numpy().astype(np.float64)

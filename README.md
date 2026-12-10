@@ -6,9 +6,57 @@ attacks and neural networks under the same protocol, on the public ASCAD
 traces, then add countermeasures one at a time and measure what each one
 costs the attacker.
 
-> **Status: milestone 2.** Classical attacks and two reference networks on
-> ASCADv1 (fixed key, no desync). The plan and the success criteria are in
-> [docs/spec.md](docs/spec.md).
+> **Status: milestone 3, fixed key.** Four attacks, three desynchronisation
+> levels, 10 seeds per network. The variable-key set comes next. The plan and
+> the success criteria are in [docs/spec.md](docs/spec.md).
+
+## Milestone 3: a random time shift, the cheapest countermeasure
+
+The ASCAD files come in three versions: aligned, and with every trace
+shifted at random by up to 50 or 100 samples. Shifting costs a defender
+almost nothing. Here is what it costs each attack:
+
+![GE per desynchronisation](figures/j3_desync.png)
+
+N_GE is the median over 10 seeds, where a seed that never finds the key
+counts as infinite (so failures cannot hide behind the lucky seeds):
+
+| Attack | desync 0 | desync 50 | desync 100 |
+|---|---|---|---|
+| second-order CPA | 412 | never (10,000) | never |
+| templates, masks known at profiling | 115 | 4,200 | never |
+| MLP, standardised inputs | **135** (10/10 seeds) | never (0/10) | never (0/10) |
+| CNN, Zaid et al. | 825 (6/10) | **192** (8/10) | **237** (8/10) |
+
+Every number is in [results/j3_table.csv](results/j3_table.csv), per seed in
+[results/j3_runs/](results/j3_runs/).
+
+The three attacks that look at fixed positions collapse. The two classical
+ones lose the sample where each share leaks (the SNR drops from 6.3 to the
+estimation floor), and the MLP, which gives each sample its own weight, does
+no better. The CNN is built for this: its convolution and pooling kernels
+are as wide as the shift. So the answer to "does deep learning break
+masking?" depends on what comes with the masking. Against masking alone, a
+simple MLP or plain templates are enough. Against masking plus a random
+shift, the CNN is the only one left standing.
+
+**Fixing the MLP.** In milestone 2 it failed on every seed. I tried three
+input scalings and three learning rates, judged on validation traces only
+(`scripts/j3_mlp_select.py`): with [0, 1] or raw inputs it fails at every
+learning rate, with standardised inputs it works. Its [0, 1] scaling was the
+problem, not its size. Retained setting: standardised, 1e-3, 10 epochs.
+
+**What these numbers do not say.**
+- Nothing realigns the traces before the classical attacks. A real
+  evaluator would try, so "never" means "never without preprocessing".
+- The MLP settings were chosen on aligned traces and reused as they are on
+  the shifted ones.
+- The templates differ a little from milestone 1 (115 against 178): same
+  code, but this run reads every trace count instead of a log grid and picks
+  20 points of interest instead of 10.
+- The desync CNNs were trained on a Kaggle T4 (about 140 and 175 s per seed,
+  against an estimated 4 hours on my CPU); everything else on my laptop. The
+  device is written in every row of results.
 
 ## Milestone 2: neural networks, and how much the seed matters
 
@@ -53,7 +101,7 @@ and end at or below random on the validation traces (GE around 200 for seeds 0 a
 barely moves (5.527 against ln 256 = 5.545). I fed it the same [0, 1] scaled
 traces as the CNN, with the ASCAD learning rate of 1e-5, and that combination
 leaves it under-trained after 200 epochs. I report it as it ran rather than
-tune it on the attack set; fixing it properly is listed for milestone 3.
+tune it on the attack set; milestone 3 fixes it (the [0, 1] scaling was to blame).
 
 **Cost.** Median training time on CPU (4 threads, torch 2.15): 315 s for the
 CNN, 692 s for the MLP. Two runs (CNN seed 4, MLP seed 2) show over 4,000 s
@@ -150,7 +198,9 @@ src/dlmask/   aes.py (S-box, HW), synth.py (masked traces + theory),
               templates, Walsh-Hadamard mask marginalisation), likelihood.py,
               nn.py (CNN and MLP in PyTorch, one-cycle schedule, training loop)
 scripts/      fetch_ascad.py (download + official SHA-256 check),
-              j0_synthetic.py, j1_ascad_classical.py, j2_train.py, j2_report.py
+              j0_synthetic.py, j1_ascad_classical.py, j2_train.py, j2_report.py,
+              j3_mlp_select.py, j3_classical.py, j3_train.py, j3_report.py,
+              make_kaggle_bundle.py, kaggle_run.py (GPU training on Kaggle)
 tests/        pytest, hand-computed expected values
 results/      CSV behind every figure
 figures/      PNG, generated, never edited by hand
@@ -168,7 +218,15 @@ python scripts/j1_ascad_classical.py    # ~80 s
 python scripts/j2_train.py --model cnn --seeds 0 1 2 3 4 5 6 7 8 9   # ~5 min per seed on CPU
 python scripts/j2_train.py --model mlp --seeds 0 1 2 3 4             # ~12 min per seed
 python scripts/j2_report.py
+python scripts/j3_classical.py
+python scripts/j3_train.py --data desync0 --model mlp --scaling standard --lr 1e-3 --epochs 10 --seeds 0 1 2 3 4 5 6 7 8 9
+python scripts/j3_report.py
 ```
+
+The desync CNNs need a GPU: `scripts/make_kaggle_bundle.py` packs the code
+into a private Kaggle dataset, and one notebook cell runs
+`kaggle_run.py --data desync50 --model cnn_d50 --seeds 0 1 ...`, which
+downloads ASCAD there and checks the same SHA-256 values.
 
 Python 3.12 (h5py has no wheel for 3.15 yet).
 

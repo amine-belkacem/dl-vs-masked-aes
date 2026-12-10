@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from dlmask.metrics import evaluate, key_rank, log_checkpoints, n_ge
+from dlmask.metrics import evaluate, key_rank, log_checkpoints, median_with_failures, n_ge
 
 
 def test_rank_true_key_on_top():
@@ -91,3 +91,17 @@ def test_log_checkpoints():
     expected = [10, 32, 100, 316, 1000]
     got = log_checkpoints(10, 1000, per_decade=2)
     assert got == expected, f"ECHEC points : obtenu {got}, attendu {expected}"
+
+
+@pytest.mark.parametrize(
+    "values,expected",
+    [
+        ([100, 300, None], 300.0),  # sorted 100, 300, inf -> middle 300
+        ([100, None, None], np.inf),  # sorted 100, inf, inf -> middle inf
+        ([100, 200, 400, None], 300.0),  # middle pair 200, 400 -> 300
+        ([100, 200, None, None], np.inf),  # middle pair 200, inf -> inf
+    ],
+)
+def test_median_counts_failed_seeds_as_infinite(values, expected):
+    got = median_with_failures(values)
+    assert got == expected, f"ECHEC mediane avec echecs : obtenu {got}, attendu {expected}"

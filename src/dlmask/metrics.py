@@ -100,3 +100,15 @@ def log_checkpoints(n_min: int, n_max: int, per_decade: int = 10) -> list[int]:
     n_points = max(2, int(round(per_decade * np.log10(n_max / n_min))) + 1)
     values = np.unique(np.round(np.geomspace(n_min, n_max, n_points)).astype(int))
     return values.tolist()
+
+
+def median_with_failures(values: Sequence[float | None]) -> float:
+    """Median over seeds where None (key never found) counts as infinity.
+
+    Dropping the failed seeds instead would make an attack that fails half the
+    time look as good as its lucky half. With an even count, the median is
+    infinite as soon as one of the two middle values is.
+    """
+    if not values:
+        raise ValueError("no values")
+    return float(np.median([np.inf if v is None else float(v) for v in values]))

@@ -1,0 +1,13 @@
+data,attack,seeds_ok,n_ge,n_ge0,device
+desync0,cpa2,deterministic,412,658,cpu
+desync0,templates,deterministic,115,289,cpu
+desync0,cnn,6/10,825,2050,cpu
+desync0,mlp,10/10,135,422,cpu
+desync50,cpa2,deterministic,>10000,>10000,cpu
+desync50,templates,deterministic,4200,7700,cpu
+desync50,cnn,8/10,192,687,Tesla T4
+desync50,mlp,0/10,>10000,>10000,cpu
+desync100,cpa2,deterministic,>10000,>10000,cpu
+desync100,templates,deterministic,>10000,>10000,cpu
+desync100,cnn,8/10,237,601,Tesla T4
+desync100,mlp,0/10,>10000,>10000,cpu
