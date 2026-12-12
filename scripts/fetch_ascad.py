@@ -2,12 +2,12 @@
 
 Source: ANSSI-FR/ASCAD, ATMEGA_AES_v1/ATM_AES_v1_fixed_key/Readme.md (BSD licence).
 The archive is about 4.2 GB. By default only the three 700-sample databases
-are extracted (ASCAD.h5, ASCAD_desync50.h5, ASCAD_desync100.h5, ~1.6 GB in
-total). The 5.6 GB raw traces are extracted only with --raw, for the
+are extracted (ASCAD.h5, ASCAD_desync50.h5, ASCAD_desync100.h5, 47 MB each). The 5.6 GB raw traces are extracted only with --raw, for the
 simulated shuffling of milestone 4.
 
-    python scripts/fetch_ascad.py           # -> data/ascad_v1_fixed/
-    python scripts/fetch_ascad.py --raw     # also ATMega8515_raw_traces.h5
+    python scripts/fetch_ascad.py             # -> data/ascad_v1_fixed/
+    python scripts/fetch_ascad.py --raw       # also ATMega8515_raw_traces.h5
+    python scripts/fetch_ascad.py --variable  # -> data/ascad_v1_variable/, 3 x 418 MB, no archive
 
 Nothing here is committed: data/ is in .gitignore.
 """
@@ -33,6 +33,23 @@ MEMBERS = {
     "ASCAD_databases/ASCAD.h5": "f56625977fb6db8075ab620b1f3ef49a2a349ae75511097505855376e9684f91",
     "ASCAD_databases/ASCAD_desync50.h5": "8716a01d4aea2df0650636504803af57dd597623854facfa75beae5a563c0937",
     "ASCAD_databases/ASCAD_desync100.h5": "f6b9e967af287e82f0a152320e58f8f0ded35cd74d499b5f7b1505a5ce338b8e",
+}
+# Variable-key campaign: the extracted databases are published as plain .h5 files
+# (ATM_AES_v1_variable_key/Readme.md), so no 71 GB raw download is needed.
+VARIABLE_DEST = ROOT / "data" / "ascad_v1_variable"
+VARIABLE = {
+    "ascad-variable.h5": (
+        "https://www.data.gouv.fr/api/1/datasets/r/b4ace767-c2a4-4db4-8e01-4527b5b91f00",
+        "d834da6ca5a288c4ba5add8e336845270a055d6eaf854dcf2f325a2eb6d7de06",
+    ),
+    "ascad-variable-desync50.h5": (
+        "https://www.data.gouv.fr/api/1/datasets/r/4ad6d44a-f6de-483f-807f-d0ccab76d2a9",
+        "0fa048bf42b9d8bbf9514770072c070175637e1b6fb6da370e2b020b1ecca673",
+    ),
+    "ascad-variable-desync100.h5": (
+        "https://www.data.gouv.fr/api/1/datasets/r/f1936388-71be-408f-b8ec-472bb3398e39",
+        "cb82c553b84c29454ea23ec043730ed845e17c2a0e261853afc11e028fdf2710",
+    ),
 }
 RAW_MEMBER = (
     "ASCAD_databases/ATMega8515_raw_traces.h5",
@@ -95,11 +112,29 @@ def extract(archive_path: Path, members: dict[str, str]) -> None:
             print(f"{target.name}: hash OK")
 
 
+def fetch_variable() -> int:
+    VARIABLE_DEST.mkdir(parents=True, exist_ok=True)
+    for name, (url, expected) in VARIABLE.items():
+        target = VARIABLE_DEST / name
+        if not target.exists():
+            print(f"downloading {name}")
+            download(url, target)
+        got = sha256_of(target)
+        if got != expected:
+            print(f"ERROR: {name} SHA-256 {got} != official {expected}", file=sys.stderr)
+            return 1
+        print(f"{name}: hash OK")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--raw", action="store_true", help="also extract the 5.6 GB raw traces")
     parser.add_argument("--keep-zip", action="store_true", help="keep the 4.2 GB archive after extraction")
+    parser.add_argument("--variable", action="store_true", help="fetch the variable-key databases instead")
     args = parser.parse_args()
+    if args.variable:
+        return fetch_variable()
 
     DEST.mkdir(parents=True, exist_ok=True)
     archive_path = DEST / ZIP_NAME

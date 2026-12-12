@@ -9,9 +9,12 @@ In a notebook with a GPU and internet enabled, one cell:
 
     !python /kaggle/input/dlmask-code/scripts/kaggle_run.py --data desync50 --model cnn_d50 --seeds 0 1 2 3 4 5 6 7 8 9
 
-Every argument after the script name goes to j3_train.py unchanged. The
-results end up in /kaggle/working/j3_results_<data>_<model>.zip (Output tab),
-to unzip at the root of the repository.
+Every argument after the script name goes to j3_train.py unchanged, unless the
+first one is --script NAME, which runs another bundled script (j3_classical.py).
+The files needed are downloaded once: fixed key or, when an argument mentions
+the variable-key data, variable key. The results end up in
+/kaggle/working/j3_results_<data>_<model>.zip (Output tab), to unzip at the
+root of the repository.
 """
 
 from __future__ import annotations
@@ -46,19 +49,28 @@ def arg_value(args: list[str], name: str) -> str:
 
 
 def main() -> None:
-    train_args = sys.argv[1:]
+    args = sys.argv[1:]
+    script = "j3_train.py"
+    if args[:1] == ["--script"]:
+        script, args = args[1], args[2:]
+    variable = "--variable" in args or any(a.startswith("var_") for a in args)
     shutil.copytree(find_bundle(), WORK, dirs_exist_ok=True)
     run([sys.executable, "-m", "pip", "install", "-q", "-e", ".", "--no-deps"])
-    run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"])
-    run([sys.executable, "-u", "scripts/fetch_ascad.py"])  # 4.4 GB download, hashes checked, zip deleted
-    run([sys.executable, "-u", "scripts/j3_train.py", *train_args])
+    # fixed key: 4.4 GB archive, deleted after extraction; variable key: 3 x 418 MB. Hashes checked.
+    run([sys.executable, "-u", "scripts/fetch_ascad.py", *(["--variable"] if variable else [])])
+    run([sys.executable, "-u", f"scripts/{script}", *args])
 
-    out = Path("/kaggle/working") / f"j3_results_{arg_value(train_args, '--data')}_{arg_value(train_args, '--model')}.zip"
+    label = f"{arg_value(args, '--data')}_{arg_value(args, '--model')}" if script == "j3_train.py" else Path(script).stem + ("_var" if variable else "")
+    out = Path("/kaggle/working") / f"j3_results_{label}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for folder in ("results/j3_runs", "build/j3"):
             for f in sorted((WORK / folder).rglob("*")):
                 if f.is_file():
                     z.write(f, f.relative_to(WORK).as_posix())
+        for f in sorted((WORK / "results").rglob("*.csv")):
+            if f.parent.name == "j3_runs":
+                continue  # already added above
+            z.write(f, f.relative_to(WORK).as_posix())
         print(f"{len(z.namelist())} files in {out}")
 
 

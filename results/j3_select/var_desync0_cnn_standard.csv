@@ -1,0 +1,11 @@
+data,model,scaling,pois,seed,lr,epoch,train_loss,val_loss,val_n_ge,val_ge_at_5000,seconds,device
+var_desync0,cnn,standard,0,0,0.005,10,5.5475,5.5467,,69.00,329,cpu
+var_desync0,cnn,standard,0,0,0.005,20,5.5505,5.5515,,75.00,653,cpu
+var_desync0,cnn,standard,0,0,0.005,30,5.5476,5.5491,,212.00,972,cpu
+var_desync0,cnn,standard,0,0,0.005,40,5.5451,5.5460,,114.00,1294,cpu
+var_desync0,cnn,standard,0,0,0.005,50,5.5370,5.5526,,143.00,1606,cpu
+var_desync0,cnn,standard,0,0,0.001,10,5.5334,5.5579,,99.00,314,cpu
+var_desync0,cnn,standard,0,0,0.001,20,5.2868,5.3061,226,0.00,622,cpu
+var_desync0,cnn,standard,0,0,0.001,30,5.1846,5.2426,126,0.00,936,cpu
+var_desync0,cnn,standard,0,0,0.001,40,5.1442,5.2243,104,0.00,1248,cpu
+var_desync0,cnn,standard,0,0,0.001,50,5.1336,5.2227,104,0.00,1557,cpu

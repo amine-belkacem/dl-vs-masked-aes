@@ -1,7 +1,7 @@
-"""Milestone 3: train any network of the benchmark on any ASCADv1 fixed-key file, several seeds.
+"""Milestone 3: train any network of the benchmark on any ASCADv1 file, several seeds.
 
 Same protocol as milestone 2 (j2_train.py): profiling shuffled with the seed,
-45,000 to train, 5,000 only watched, last epoch kept, statistics of the
+all but 5,000 traces to train (45,000 fixed key, 195,000 variable key), 5,000 only watched, last epoch kept, statistics of the
 profiling set only, same 100 attack orderings for everyone. What changes is
 that the file (desync 0, 50, 100), the network and its input scaling and
 learning rate are arguments, so the settings chosen on validation traces
@@ -28,7 +28,7 @@ import numpy as np
 os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 import torch  # noqa: E402
 
-from dlmask.ascad import DATA_DIR, load
+from dlmask.ascad import DATASETS, load
 from dlmask.likelihood import scores_from_log_probs
 from dlmask.metrics import evaluate, n_ge
 from dlmask.nn import (
@@ -50,12 +50,11 @@ from dlmask.nn import (
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build" / "j3"
 RUNS_DIR = ROOT / "results" / "j3_runs"
-N_TRAIN = 45_000
+N_VALIDATION = 5000
 N_EXPERIMENTS = 100
 EVAL_SEED = 2026
 CHECKPOINTS = list(range(1, 1001)) + list(range(1100, 10_001, 100))
 
-DATA = {"desync0": "ASCAD.h5", "desync50": "ASCAD_desync50.h5", "desync100": "ASCAD_desync100.h5"}
 # network builder, default training config, default input scaling
 MODELS = {
     "cnn": (ZaidCNN, ZAID_CONFIG, "minmax01"),
@@ -80,7 +79,8 @@ def run(args, seed: int, prof, att, config: TrainConfig, tag: str) -> dict:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = build_model(prof.traces.shape[1]).to(device)
     t0 = time.perf_counter()
-    history = train(model, x[:N_TRAIN], y[:N_TRAIN], config, seed, x[N_TRAIN:], y[N_TRAIN:])
+    n_train = x.shape[0] - N_VALIDATION
+    history = train(model, x[:n_train], y[:n_train], config, seed, x[n_train:], y[n_train:])
     seconds = time.perf_counter() - t0
 
     log_probs = log_softmax_predict(model, x_att)
@@ -120,7 +120,7 @@ def save_row(row: dict, path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--data", choices=sorted(DATA), required=True)
+    parser.add_argument("--data", choices=sorted(DATASETS), required=True)
     parser.add_argument("--model", choices=sorted(MODELS), required=True)
     parser.add_argument("--scaling", choices=sorted(SCALERS))
     parser.add_argument("--lr", type=float, help="override the learning rate (peak lr for one-cycle)")
@@ -141,7 +141,7 @@ def main() -> None:
     # GPU results are not bit-identical to CPU ones (the device is written in every row)
     torch.use_deterministic_algorithms(True, warn_only=True)
 
-    path = DATA_DIR / DATA[args.data]
+    path = DATASETS[args.data]
     prof, att = load(path, "Profiling_traces"), load(path, "Attack_traces")
     for seed in args.seeds:
         row = run(args, seed, prof, att, config, tag)

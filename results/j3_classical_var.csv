@@ -1,0 +1,7 @@
+data,attack,k_pois_per_share,max_snr_masked_value,max_snr_mask,n_ge,n_ge0,ge_at_1000,ge_at_10000
+var_desync0,cpa2,1,1.530,1.140,497,956,0.00,0.00
+var_desync0,templates,20,1.530,1.140,227,536,0.00,0.00
+var_desync50,cpa2,3,0.002,0.002,,,134.56,143.21
+var_desync50,templates,5,0.002,0.002,,,136.63,158.83
+var_desync100,cpa2,1,0.002,0.002,,,130.69,133.47
+var_desync100,templates,2,0.002,0.002,,,125.69,127.86

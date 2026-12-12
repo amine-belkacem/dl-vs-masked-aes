@@ -1,0 +1,7 @@
+data,model,scaling,pois,seed,lr,epoch,train_loss,val_loss,val_n_ge,val_ge_at_5000,seconds,device
+var_desync0,mlp,standard,10,0,0.001,5,5.5170,5.5180,274,0.00,67,cpu
+var_desync0,mlp,standard,10,0,0.001,10,5.5128,5.5191,274,0.00,137,cpu
+var_desync0,mlp,standard,10,0,0.001,15,5.5089,5.5219,274,0.00,207,cpu
+var_desync0,mlp,standard,10,0,0.001,20,5.5047,5.5264,226,0.00,277,cpu
+var_desync0,mlp,standard,10,0,0.001,25,5.5014,5.5334,404,0.00,347,cpu
+var_desync0,mlp,standard,10,0,0.001,30,5.4971,5.5382,274,0.00,417,cpu

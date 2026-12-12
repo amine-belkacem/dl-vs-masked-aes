@@ -6,9 +6,10 @@ attacks and neural networks under the same protocol, on the public ASCAD
 traces, then add countermeasures one at a time and measure what each one
 costs the attacker.
 
-> **Status: milestone 3, fixed key.** Four attacks, three desynchronisation
-> levels, 10 seeds per network. The variable-key set comes next. The plan and
-> the success criteria are in [docs/spec.md](docs/spec.md).
+> **Status: milestone 3 done.** Four attacks, three desynchronisation
+> levels, fixed and variable key, 10 seeds per network. Countermeasures I add
+> myself come next. The plan and the success criteria are in
+> [docs/spec.md](docs/spec.md).
 
 ## Milestone 3: a random time shift, the cheapest countermeasure
 
@@ -57,6 +58,60 @@ problem, not its size. Retained setting: standardised, 1e-3, 10 epochs.
 - The desync CNNs were trained on a Kaggle T4 (about 140 and 175 s per seed,
   against an estimated 4 hours on my CPU); everything else on my laptop. The
   device is written in every row of results.
+
+### Variable key: profiling on random keys, attack on a key never seen
+
+With a fixed key, profiling and attack traces share the same key. In a real
+evaluation the attacker profiles their own copy of the device with keys they
+choose, then attacks someone else's key. ASCAD has a second campaign for
+that: 200,000 profiling traces with a random key each, 100,000 attack traces
+with one key, 1,400 samples per trace. Each share leaks about four times
+less than in the fixed-key files (SNR 1.5 against 6.3), so this is the harder
+set.
+
+![GE, variable key](figures/j3_variable.png)
+
+| Attack (variable key) | desync 0 | desync 50 | desync 100 |
+|---|---|---|---|
+| second-order CPA | 497 | never | never |
+| templates, masks known at profiling | 227 | never | never |
+| MLP, standardised, lr 1e-4, 30 epochs | **202** (10/10 seeds) | never (0/10) | never (0/10) |
+| CNN, standardised, lr 1e-3, 50 epochs | **204** (8/10) | never (0/10) | never (0/10) |
+
+On aligned traces both networks beat the classical attacks, but only just:
+about 200 traces against 227 for the templates. On shifted traces nothing
+works, the CNN included, while it broke the fixed key in about 200 traces.
+
+**The fixed-key settings did not transfer.** My first run reused them as
+they were: every CNN seed and 9 MLP seeds out of 10 stayed at a loss of
+ln 256 = 5.545, the value of a network that has learnt nothing. The leakage
+was there (templates and CPA found the key), so I checked the pipeline
+first: a small MLP fed only the 10 points of highest SNR broke the
+validation key in 274 traces after 5 epochs. Then I re-chose the settings on
+variable-key validation traces only (`scripts/j3_select.py`, last 5,000
+profiling traces, the attack set is never read), keeping for each network
+the learning rate and epoch with the lowest mean validation N_GE over the
+seeds tried:
+
+- MLP: 1e-4 works, 3e-5 is slower, 1e-5 has barely started after 50
+  epochs (2 seeds each). The fixed-key 1e-3 was too high.
+- CNN: with [0, 1] inputs it learns nothing at 5e-3, 1e-3 or 5e-4. With
+  standardised inputs and 1e-3 it does (validation N_GE 104 at 50 epochs);
+  5e-3 still fails. The same lesson as the MLP in the fixed-key case: the
+  input scaling matters more than the architecture.
+- Desync CNNs: standardised inputs at 1e-3 and 5e-3, one seed each, both
+  stay at 5.545. I stopped there.
+
+**What these numbers do not say.**
+- "Never" on shifted traces means "never with the settings I tried", not
+  "never". Training with random shifts added (data augmentation) is the
+  usual cure, and I have not tried it.
+- The selection uses 1 or 2 seeds, so the retained settings are reasonable,
+  not optimal.
+- The desync CNN rows are the 10-seed runs with the fixed-key settings; the
+  re-tuned ones were run on one seed only.
+- The variable-key CNNs on aligned traces ran on Kaggle CPUs (about 25 min
+  per seed); the MLPs about 6.5 min per seed.
 
 ## Milestone 2: neural networks, and how much the seed matters
 
@@ -199,7 +254,7 @@ src/dlmask/   aes.py (S-box, HW), synth.py (masked traces + theory),
               nn.py (CNN and MLP in PyTorch, one-cycle schedule, training loop)
 scripts/      fetch_ascad.py (download + official SHA-256 check),
               j0_synthetic.py, j1_ascad_classical.py, j2_train.py, j2_report.py,
-              j3_mlp_select.py, j3_classical.py, j3_train.py, j3_report.py,
+              j3_mlp_select.py, j3_select.py, j3_classical.py, j3_train.py, j3_report.py,
               make_kaggle_bundle.py, kaggle_run.py (GPU training on Kaggle)
 tests/        pytest, hand-computed expected values
 results/      CSV behind every figure
@@ -220,6 +275,11 @@ python scripts/j2_train.py --model mlp --seeds 0 1 2 3 4             # ~12 min p
 python scripts/j2_report.py
 python scripts/j3_classical.py
 python scripts/j3_train.py --data desync0 --model mlp --scaling standard --lr 1e-3 --epochs 10 --seeds 0 1 2 3 4 5 6 7 8 9
+python scripts/fetch_ascad.py --variable   # 3 x 418 MB
+python scripts/j3_classical.py --variable
+python scripts/j3_select.py --data var_desync0 --model mlp --scaling standard --lrs 1e-4 3e-5 1e-5 --epochs 50 --eval-every 5 --seeds 0 1
+python scripts/j3_train.py --data var_desync0 --model mlp --scaling standard --lr 1e-4 --epochs 30 --seeds 0 1 2 3 4 5 6 7 8 9
+python scripts/j3_train.py --data var_desync0 --model cnn --scaling standard --lr 1e-3 --epochs 50 --seeds 0 1 2 3 4 5 6 7 8 9
 python scripts/j3_report.py
 ```
 

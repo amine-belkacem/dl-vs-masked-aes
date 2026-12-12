@@ -14,7 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "kaggle" / "dlmask-code.zip"
-FILES = ["pyproject.toml", "LICENSE", "scripts/j3_train.py", "scripts/fetch_ascad.py", "scripts/kaggle_run.py"]
+FILES = ["pyproject.toml", "LICENSE", "scripts/j3_train.py", "scripts/fetch_ascad.py", "scripts/kaggle_run.py",
+         "scripts/j3_classical.py", "scripts/j1_ascad_classical.py",
+         "scripts/j3_select.py"]
 
 
 def main() -> None:

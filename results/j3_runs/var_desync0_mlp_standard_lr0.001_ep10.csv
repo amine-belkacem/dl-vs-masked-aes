@@ -1,0 +1,11 @@
+data,model,scaling,lr,seed,params,epochs,train_seconds,final_train_loss,final_val_loss,final_val_acc,n_ge,n_ge0,ge_at_100,ge_at_300,ge_at_1000,torch,device,threads
+var_desync0,mlp,standard,0.001,0,492456,10,201,5.5452,5.5459,0.0032,,,121.68,112.90,121.42,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,1,492456,10,147,5.5441,5.5460,0.0042,,,121.87,130.13,137.53,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,2,492456,10,200,5.5452,5.5459,0.0042,,,125.47,116.97,121.18,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,3,492456,10,151,5.5453,5.5459,0.0032,,,124.09,115.65,118.99,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,4,492456,10,144,5.3768,5.3258,0.0074,186,581,3.92,0.18,0.00,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,5,492456,10,169,5.5453,5.5465,0.0026,,,123.04,117.59,124.15,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,6,492456,10,178,5.5452,5.5470,0.0012,,,123.23,117.18,124.65,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,7,492456,10,203,5.5453,5.5463,0.0034,,,124.39,120.36,123.80,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,8,492456,10,205,5.5453,5.5452,0.0048,,,118.94,111.44,114.38,2.11.0+cpu,cpu,2
+var_desync0,mlp,standard,0.001,9,492456,10,197,5.5453,5.5452,0.0038,,,119.30,114.76,117.70,2.11.0+cpu,cpu,2

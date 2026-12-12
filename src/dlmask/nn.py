@@ -217,10 +217,11 @@ def train(
     follow the guessing entropy on the validation traces during training).
     """
     generator = torch.Generator().manual_seed(seed)
-    # the data stays on the CPU; each batch goes to the model's device (GPU on Kaggle)
+    # everything goes to the model's device once: 195,000 x 1,400 floats take 1.1 GB, which
+    # a 16 GB GPU holds, and small batches stop paying for a transfer each
     device = next(model.parameters()).device
-    xt = torch.as_tensor(x, dtype=torch.float32)
-    yt = torch.as_tensor(y, dtype=torch.long)
+    xt = torch.as_tensor(x, dtype=torch.float32, device=device)
+    yt = torch.as_tensor(y, dtype=torch.long, device=device)
     n = xt.shape[0]
     steps_per_epoch = (n + config.batch_size - 1) // config.batch_size
     total_steps = steps_per_epoch * config.epochs
@@ -238,7 +239,7 @@ def train(
     step = 0
     for epoch in range(config.epochs):
         model.train()
-        order = torch.randperm(n, generator=generator)
+        order = torch.randperm(n, generator=generator).to(device)
         total = 0.0
         for start in range(0, n, config.batch_size):
             idx = order[start : start + config.batch_size]
@@ -246,7 +247,7 @@ def train(
                 for group in opt.param_groups:
                     group["lr"] = one_cycle_lr(step, total_steps, config.lr)
             opt.zero_grad(set_to_none=True)
-            loss = loss_fn(model(xt[idx].to(device)), yt[idx].to(device))
+            loss = loss_fn(model(xt[idx]), yt[idx])
             loss.backward()
             opt.step()
             total += loss.item() * idx.numel()
